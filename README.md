@@ -282,8 +282,8 @@ system's own progression is there to absorb.
   gross returned, staked, peak stake and drawdown in the chosen denomination.
 
 Definitions are plain JSON compiled by interpreters in `src/domain/custom/`,
-so they persist anywhere JSON does (localStorage today, the future multi-tenant
-database later) and behave natively everywhere in the app, including a live
+so they persist anywhere JSON does (localStorage, and the cloud when sync is
+on) and behave natively everywhere in the app, including a live
 preview against the current session while you edit.
 
 ### Adding a placement system in code
@@ -300,13 +300,12 @@ Implement `MoneyManagementSystem` in `src/domain/money/systems.ts` — a tiny
 state machine: `initial()`, `multiplier(state)`, `next(state, outcome)` — and
 add it to `ALL_MONEY_SYSTEMS`.
 
-### Roadmap to multi-tenant
+### Cloud sync
 
-All persistence goes through the async `SessionRepository` interface in
-`src/storage/sessionStore.ts`. To go multi-tenant, implement that interface
-against a backend with auth (e.g. Supabase: one `sessions` table with
-row-level security per user) and swap the export — no UI or domain changes
-required.
+Saving across devices is optional and off by default. Connect a free Supabase
+project and sign in with an emailed code, and sessions, custom systems and
+table profiles stay in step between your devices, with everything still
+working offline. Setup and details: [`docs/cloud-sync.md`](docs/cloud-sync.md).
 
 ## Honest disclaimer
 

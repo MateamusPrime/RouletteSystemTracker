@@ -11,6 +11,7 @@ import type { LeaderboardFilters } from './components/Leaderboard'
 import { ComboCompare } from './components/ComboCompare'
 import { NumberPad } from './components/NumberPad'
 import { Recommendation } from './components/Recommendation'
+import { CloudSyncDialog, cloudLabel } from './components/CloudSyncDialog'
 import { SessionBar } from './components/SessionBar'
 import { StatsPanel } from './components/StatsPanel'
 import { buildAnyPlacementSystem } from './domain/custom/placementInterpreter'
@@ -30,6 +31,8 @@ import { computeStats } from './domain/stats'
 import type { Session, SessionConfig } from './domain/types'
 import { buildBackup, downloadBackup, mergeBackup, parseBackup } from './storage/backup'
 import { loadCustomSystems, saveCustomSystems } from './storage/customStore'
+import type { LocalChange } from './storage/cloud/localData'
+import { useCloudSync } from './storage/cloud/useCloudSync'
 import { sessionRepository } from './storage/sessionStore'
 
 /** One-line summary of a shared system, for the import prompt. */
@@ -70,14 +73,38 @@ export default function App() {
   const [showSessionReport, setShowSessionReport] = useState(false)
   const [incomingShare, setIncomingShare] = useState<SharedSystem | null>(null)
 
-  const handleCustomsChange = useCallback((next: CustomSystems) => {
-    setCustoms(next)
-    saveCustomSystems(next)
-  }, [])
+  const [showCloud, setShowCloud] = useState(false)
 
   const refreshSaved = useCallback(async () => {
     setSavedSessions(await sessionRepository.list())
   }, [])
+
+  /** Edits made on another device have just been written to this browser. */
+  const handlePulled = useCallback(
+    (changes: LocalChange[]) => {
+      void refreshSaved()
+      if (changes.some(c => c.kind === 'placement' || c.kind === 'money')) setCustoms(loadCustomSystems())
+      for (const c of changes) {
+        if (c.kind !== 'session' || c.data === null) continue
+        const incoming = c.data as Session
+        // Follow along if the open session was carried further elsewhere.
+        setSession(s => (s.id === incoming.id && incoming.updatedAt > s.updatedAt ? incoming : s))
+      }
+    },
+    [refreshSaved],
+  )
+
+  const cloud = useCloudSync(handlePulled)
+  const { nudge } = cloud
+
+  const handleCustomsChange = useCallback(
+    (next: CustomSystems) => {
+      setCustoms(next)
+      saveCustomSystems(next)
+      nudge()
+    },
+    [nudge],
+  )
 
   // On first load, resume the most recent session if one exists.
   useEffect(() => {
@@ -91,8 +118,11 @@ export default function App() {
   // Autosave on every change (only once the session has content or a custom name).
   useEffect(() => {
     if (session.spins.length === 0) return
-    void sessionRepository.save(session).then(refreshSaved)
-  }, [session, refreshSaved])
+    void sessionRepository.save(session).then(() => {
+      nudge()
+      return refreshSaved()
+    })
+  }, [session, refreshSaved, nudge])
 
   const updateSession = useCallback((patch: Partial<Session>) => {
     setSession(s => ({ ...s, ...patch, updatedAt: Date.now() }))
@@ -207,9 +237,10 @@ export default function App() {
   const handleDelete = useCallback(
     async (id: string) => {
       await sessionRepository.remove(id)
+      nudge()
       await refreshSaved()
     },
-    [refreshSaved],
+    [refreshSaved, nudge],
   )
 
   const handleConfig = useCallback(
@@ -312,7 +343,9 @@ export default function App() {
         onExport={handleExport}
         onImport={handleImport}
         onReport={() => setShowSessionReport(true)}
+        cloud={{ label: cloudLabel(cloud.state), phase: cloud.state.phase, onOpen: () => setShowCloud(true) }}
       />
+      {showCloud && <CloudSyncDialog cloud={cloud} onClose={() => setShowCloud(false)} />}
       {notice && (
         <div className="app-notice">
           {notice}

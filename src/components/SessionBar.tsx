@@ -13,6 +13,8 @@ interface Props {
   onExport(): void
   onImport(file: File): void
   onReport(): void
+  /** Cross-device sync: the button's words and state, and what it opens. */
+  cloud?: { label: string; phase: string; onOpen(): void }
 }
 
 export function SessionBar({
@@ -26,6 +28,7 @@ export function SessionBar({
   onExport,
   onImport,
   onReport,
+  cloud,
 }: Props) {
   const [name, setName] = useState(session.name)
   const [showSessions, setShowSessions] = useState(false)
@@ -107,6 +110,15 @@ export function SessionBar({
         >
           Import
         </button>
+        {cloud && (
+          <button
+            className={`btn cloud-btn is-${cloud.phase}`}
+            onClick={cloud.onOpen}
+            title="Keep sessions and systems in step across your devices"
+          >
+            {cloud.label}
+          </button>
+        )}
         <input
           ref={fileInput}
           type="file"
