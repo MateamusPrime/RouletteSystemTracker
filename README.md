@@ -82,27 +82,29 @@ on every pull request and every push to `main`.
 ## Host it
 
 The hosted build is a plain static site (`npm run build` writes it to `dist/`),
-so it needs no server and costs nothing to serve. The repository is set up to
-publish it with **GitHub Pages**: the repository is already public and already
-runs its checks on GitHub Actions, so Pages adds no new account, no new bill and
-no second place to configure. The workflow in `.github/workflows/pages.yml`
-runs the tests and the build on every push to `main` and publishes `dist/`.
+so it needs no server and costs nothing to serve. The repository is set up for
+**Cloudflare Workers** static assets: `wrangler.jsonc` points Cloudflare at
+`dist/` and serves `index.html` for any unknown path. No Worker code runs, so it
+fits the free plan.
 
-It is switched off until you turn it on, so merging it publishes nothing:
+To put it on your Cloudflare account, connect the repository once in the
+dashboard and Cloudflare rebuilds and redeploys on every push to `main`:
 
-1. **Settings → Pages → Build and deployment → Source:** choose **GitHub Actions**.
-2. **Settings → Secrets and variables → Actions → Variables:** add
-   `PAGES_ENABLED` with the value `true`.
-3. **Actions → Deploy to GitHub Pages → Run workflow** (or push to `main`).
+1. **Workers & Pages → Create → Import a repository**, sign in to GitHub when
+   asked and pick `RouletteSystemTracker`.
+2. Keep the project name `roulette-system-tracker`, set the **build command**
+   to `npm run build`, and leave the **deploy command** as `npx wrangler deploy`.
+3. **Save and Deploy.**
 
-The app then lives at `https://<your-user>.github.io/RouletteSystemTracker/`.
-Open it on a phone and use the browser's "Add to Home Screen" to keep it a tap
-away at the table. Each browser keeps its own sessions and systems, and
-hosting the app sends nothing you enter anywhere.
+The app then lives at `https://roulette-system-tracker.<your-subdomain>.workers.dev`
+(Cloudflare shows the address when the first deploy finishes). Open it on a
+phone and use the browser's "Add to Home Screen" to keep it a tap away at the
+table. Each browser keeps its own sessions and systems, and hosting the app
+sends nothing you enter anywhere.
 
 Assets use relative paths (`base: './'` in `vite.config.ts`), so the same
-`dist/` also works on Vercel, Netlify, Cloudflare Pages or any static host if
-you prefer one of those: build command `npm run build`, output directory `dist`.
+`dist/` also works on Cloudflare Pages, GitHub Pages, Vercel, Netlify or any
+static host: build command `npm run build`, output directory `dist`.
 
 ## Features
 

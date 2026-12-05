@@ -1,0 +1,13 @@
+// Cloudflare Workers config: serves the built app (dist/) as static files.
+// No Worker code runs; every request is answered from the files, so hosting
+// it costs nothing on Cloudflare's free plan. See "Host it" in README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "roulette-system-tracker",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // One-page app: unknown paths get index.html instead of a 404.
+    "not_found_handling": "single-page-application"
+  }
+}
