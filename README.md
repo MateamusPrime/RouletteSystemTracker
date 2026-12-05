@@ -164,11 +164,33 @@ src/
     placement/           WHERE chips go   (PlacementSystem interface + registry)
     money/               HOW MUCH to bet  (MoneyManagementSystem interface + registry)
     simulation.ts        replays every combo over the session's real spins
+    simulationJob.ts     the whole leaderboard from plain data (what the worker runs)
+  workers/
+    simulation.worker.ts replays the leaderboard off the page's main thread
+    simulationClient.ts  keeps one job running, skips to the newest spin, falls back to the page
+  hooks/
+    useComboResults.ts   the leaderboard as React state, with a "still updating" flag
     stats.ts             basic + advanced session statistics
   storage/
     sessionStore.ts      SessionRepository interface (localStorage impl today)
   components/            React UI (entry pad, leaderboard, stats, session bar)
 ```
+
+### Keeping spin entry instant
+
+Every spin replays the whole session through every combination, which is a
+lot of work once a session runs to hundreds of spins. That replay runs in a
+background Web Worker, so the number pad and history respond the moment you
+tap. Until the new board lands, the leaderboard and recommendation dim and say
+"Updating for the latest spin…" so nobody bets off a board that is one spin
+behind; anything that pairs results with spins uses the spins the board was
+computed from. Spins entered faster than the board can keep up skip straight
+to the newest state rather than queueing. If the browser refuses workers, the
+app computes on the page exactly as it used to.
+
+Inside the replay, a placement system is asked for its bets once per spin and
+the answer is shared by every money system paired with it. That matters most
+for step systems built in the UI, whose answer replays the history itself.
 
 ### Building systems in the UI (no code)
 

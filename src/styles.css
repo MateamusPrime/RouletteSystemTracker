@@ -2912,3 +2912,42 @@ th.sortable.sorted .sort-arrow {
     margin: 14mm;
   }
 }
+
+/* The board is being replayed in the background for the newest spin. What is
+   on screen is one spin behind, so it dims and says so until the new board
+   lands, usually well under a second. */
+.panel,
+.recommendation {
+  transition: opacity 120ms ease;
+}
+/* The delay keeps a quick update from flickering; only a slow one dims. */
+.board-updating,
+.rec-updating {
+  opacity: 0.6;
+  transition-delay: 150ms;
+}
+.rec-updating {
+  position: relative;
+}
+/* Pinned to the corner so it never pushes the layout around as it comes and goes. */
+.rec-updating-note {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  font-size: 0.8em;
+  font-weight: 600;
+  animation: rec-note-in 0s 150ms both;
+}
+@keyframes rec-note-in {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+@media print {
+  .board-updating,
+  .rec-updating {
+    opacity: 1;
+  }
+  .rec-updating-note {
+    display: none;
+  }
+}

@@ -13,7 +13,6 @@ import { NumberPad } from './components/NumberPad'
 import { Recommendation } from './components/Recommendation'
 import { SessionBar } from './components/SessionBar'
 import { StatsPanel } from './components/StatsPanel'
-import { buildMoneySystem } from './domain/custom/moneyInterpreter'
 import { buildAnyPlacementSystem } from './domain/custom/placementInterpreter'
 import type { AnyPlacementDef, CustomSystems, MoneyDef } from './domain/custom/types'
 import {
@@ -23,9 +22,9 @@ import {
   readShareLink,
 } from './storage/shareLink'
 import type { SharedSystem } from './storage/shareLink'
-import { moneySystems } from './domain/money'
-import { placementSystems } from './domain/placement'
-import { simulateAll, simulateCombo } from './domain/simulation'
+import { simulateCombo } from './domain/simulation'
+import { allMoneySystems, allPlacementSystems } from './domain/simulationJob'
+import { useComboResults } from './hooks/useComboResults'
 import { StressTest } from './components/StressTest'
 import { computeStats } from './domain/stats'
 import type { Session, SessionConfig } from './domain/types'
@@ -126,18 +125,19 @@ export default function App() {
     [session.spins, updateSession],
   )
 
-  const allPlacements = useMemo(
-    () => [...placementSystems(), ...customs.placements.map(buildAnyPlacementSystem)],
-    [customs.placements],
-  )
-  const allMoneys = useMemo(
-    () => [...moneySystems(), ...customs.moneys.map(buildMoneySystem)],
-    [customs.moneys],
-  )
+  const allPlacements = useMemo(() => allPlacementSystems(customs), [customs])
+  const allMoneys = useMemo(() => allMoneySystems(customs), [customs])
 
-  const results = useMemo(
-    () => simulateAll(allPlacements, allMoneys, session.spins, session.config),
-    [allPlacements, allMoneys, session.spins, session.config],
+  // The leaderboard is replayed in a background worker so entering a spin never
+  // waits on it. `boardSession` is the session as the board last saw it: until
+  // the newest spin is folded in, anything that pairs results with spins uses
+  // it, so a board is never read against spins it has not seen.
+  const board = useComboResults(customs, session.spins, session.config)
+  const results = board.results
+  const updating = board.pending
+  const boardSession = useMemo<Session>(
+    () => ({ ...session, spins: board.basis.spins, config: board.basis.config }),
+    [session, board.basis],
   )
 
   // The headline follows whatever the leaderboard is showing, so filtering to
@@ -292,7 +292,7 @@ export default function App() {
   if (showSessionReport) {
     return (
       <SessionReport
-        session={session}
+        session={boardSession}
         results={results}
         onClose={() => setShowSessionReport(false)}
       />
@@ -409,7 +409,8 @@ export default function App() {
 
         <section className="col col-main">
           <Recommendation
-            best={session.spins.length >= 5 ? best : null}
+            best={boardSession.spins.length >= 5 ? best : null}
+            updating={updating}
             runnerUp={runnerUp}
             /* The bar is set by how many combos were SEARCHED to find this one,
                not how many are on screen — filtering after the fact cannot
@@ -419,16 +420,16 @@ export default function App() {
             filtered={filtersActive(filters)}
             preCommitted={preCommitted}
             onPreCommittedChange={setPreCommitted}
-            wheelType={session.config.wheelType}
-            spinCount={session.spins.length}
+            wheelType={boardSession.config.wheelType}
+            spinCount={boardSession.spins.length}
           />
           <FollowLeader
             results={results}
             placements={allPlacements}
             moneys={allMoneys}
-            session={session}
+            session={boardSession}
           />
-          <div className="panel">
+          <div className={`panel ${updating ? 'board-updating' : ''}`}>
             <Leaderboard
               results={results}
               selectedKey={selectedCombo}

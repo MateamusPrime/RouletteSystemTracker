@@ -25,6 +25,12 @@ interface Props {
   onPreCommittedChange(v: boolean): void
   wheelType: WheelType
   spinCount: number
+  /**
+   * True while the board is still being replayed for the newest spin. The
+   * recommendation shown is then one spin behind, so it says so rather than
+   * let anyone bet off a stale next-spin suggestion.
+   */
+  updating?: boolean
 }
 
 /**
@@ -42,6 +48,7 @@ export function Recommendation({
   onPreCommittedChange,
   wheelType,
   spinCount,
+  updating = false,
 }: Props) {
   const [level, setLevel] = useState<StrictnessLevel>('standard')
 
@@ -66,7 +73,15 @@ export function Recommendation({
   const bar = significanceBar(effectiveCount, level)
 
   return (
-    <div className={`recommendation ${verdict.meaningful ? '' : 'unproven'}`}>
+    <div
+      className={`recommendation ${verdict.meaningful ? '' : 'unproven'} ${updating ? 'rec-updating' : ''}`}
+      aria-busy={updating}
+    >
+      {updating && (
+        <div className="rec-updating-note" role="status">
+          Updating for the latest spin…
+        </div>
+      )}
       <div className="rec-title">
         Best combo this session{filtered && ' (of those shown)'}:{' '}
         <strong>{best.placementName}</strong> × <strong>{best.moneyName}</strong>

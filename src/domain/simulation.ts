@@ -2,7 +2,7 @@ import type { MoneyManagementSystem } from './money'
 import type { PlacementSystem } from './placement'
 import { pocketsFor } from './roulette'
 import type { SystemSummary } from './summary'
-import type { SessionConfig, Spin, SpinOutcome } from './types'
+import type { Bet, SessionConfig, Spin, SpinOutcome } from './types'
 
 /** A bet as it was actually placed on one spin, in currency. */
 export interface PlacedBet {
@@ -619,6 +619,40 @@ export function simulateCombo(
   }
 }
 
+/**
+ * Wraps a placement system so each answer is worked out once per spin count.
+ *
+ * A placement decides from the spin history alone (`bets` and `cycleCount`
+ * take nothing else), so every money system paired with it asks the identical
+ * question at every spin. Replaying a session through 22 money systems used to
+ * ask it 22 times — and a step system answers by replaying the whole history,
+ * so that repeated work grew with the square of the session length.
+ *
+ * Only histories that are a prefix of `spins` are cached, which is every call
+ * the simulator makes; anything else falls through to the real system.
+ */
+export function memoizePlacement(placement: PlacementSystem, spins: Spin[]): PlacementSystem {
+  const onPath = (history: Spin[]) =>
+    history.length <= spins.length &&
+    (history.length === 0 || history[history.length - 1] === spins[history.length - 1])
+  const betsCache: Bet[][] = []
+  const cycleCache: number[] = []
+  const memo: PlacementSystem = Object.create(placement)
+  memo.bets = ctx => {
+    if (!onPath(ctx.spins)) return placement.bets(ctx)
+    const n = ctx.spins.length
+    return (betsCache[n] ??= placement.bets(ctx))
+  }
+  if (typeof placement.cycleCount === 'function') {
+    memo.cycleCount = ctx => {
+      if (!onPath(ctx.spins)) return placement.cycleCount!(ctx)
+      const n = ctx.spins.length
+      return (cycleCache[n] ??= placement.cycleCount!(ctx))
+    }
+  }
+  return memo
+}
+
 /** Runs every placement × money combination over the session's spins. */
 export function simulateAll(
   placements: PlacementSystem[],
@@ -628,8 +662,11 @@ export function simulateAll(
 ): ComboResult[] {
   const results: ComboResult[] = []
   for (const p of placements) {
+    // One cache per placement per run: the config is fixed for the whole run,
+    // and the cache is dropped as soon as this placement's combos are done.
+    const shared = moneys.length > 1 ? memoizePlacement(p, spins) : p
     for (const m of moneys) {
-      results.push(simulateCombo(p, m, spins, config))
+      results.push(simulateCombo(shared, m, spins, config))
     }
   }
   return results
