@@ -26,3 +26,6 @@ Thumbs.db
 # Personal session backups exported from the app
 *-backup.json
 roulette-tracker-backup*.json
+
+# Cloudflare Wrangler local state
+.wrangler/

@@ -13,6 +13,10 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 export default defineConfig(({ mode }) => {
   const standalone = mode === 'standalone'
   return {
+    // Relative asset paths, so the hosted build works wherever it is served
+    // from: a domain root, or a project page such as
+    // https://<user>.github.io/RouletteSystemTracker/.
+    base: './',
     plugins: [react(), ...(standalone ? [viteSingleFile()] : [])],
     build: standalone
       ? {

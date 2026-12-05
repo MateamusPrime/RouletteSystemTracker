@@ -79,6 +79,33 @@ two checks close the loop — the standalone matches source, and
 CI (`.github/workflows/ci.yml`) runs the test suite, both checks and the build
 on every pull request and every push to `main`.
 
+## Host it
+
+The hosted build is a plain static site (`npm run build` writes it to `dist/`),
+so it needs no server and costs nothing to serve. The repository is set up for
+**Cloudflare Workers** static assets: `wrangler.jsonc` points Cloudflare at
+`dist/` and serves `index.html` for any unknown path. No Worker code runs, so it
+fits the free plan.
+
+To put it on your Cloudflare account, connect the repository once in the
+dashboard and Cloudflare rebuilds and redeploys on every push to `main`:
+
+1. **Workers & Pages → Create → Import a repository**, sign in to GitHub when
+   asked and pick `RouletteSystemTracker`.
+2. Keep the project name `roulette-system-tracker`, set the **build command**
+   to `npm run build`, and leave the **deploy command** as `npx wrangler deploy`.
+3. **Save and Deploy.**
+
+The app then lives at `https://roulette-system-tracker.<your-subdomain>.workers.dev`
+(Cloudflare shows the address when the first deploy finishes). Open it on a
+phone and use the browser's "Add to Home Screen" to keep it a tap away at the
+table. Each browser keeps its own sessions and systems, and hosting the app
+sends nothing you enter anywhere.
+
+Assets use relative paths (`base: './'` in `vite.config.ts`), so the same
+`dist/` also works on Cloudflare Pages, GitHub Pages, Vercel, Netlify or any
+static host: build command `npm run build`, output directory `dist`.
+
 ## Features
 
 - **Manual spin entry** on a casino-felt number pad (European 0 or American 0/00 wheels)
